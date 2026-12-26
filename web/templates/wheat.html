@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weed Detector: weeds in wheat</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    .note { color: #555; font-size: 0.9em; }
+    /* Same placing trick as the Label squares page (lesson 37), but only to look at */
+    .photo-box { position: relative; display: inline-block; }
+    .photo-box img { display: block; max-width: 100%; }
+    .weed { position: absolute; box-sizing: border-box;
+            border: 3px solid red; background: rgba(255, 0, 0, 0.2); }
+    .weed span { background: red; color: white; font-size: 11px; padding: 0 3px; }
+  </style>
+</head>
+<body>
+  <h1>Weeds in wheat: {{ original_name }}</h1>
+  <p><a href="{{ url_for('history') }}">← My photos</a>
+     · <a href="{{ url_for('label_squares', photo_name=photo_name) }}">Correct it: Label squares</a>
+     · <a href="{{ url_for('square_model') }}">How reliable is it?</a></p>
+
+  <p><b>{{ cells | length }} square{{ "" if cells | length == 1 else "s" }} with a weed</b>
+    (red; the number is the share of the forest's votes for "weed").</p>
+  <p class="note">This is the square model trained on your labels. It still misses many weeds and
+    sometimes flags wheat: the Square model page shows how often. Labelling more photos makes it better.</p>
+
+  <div class="photo-box">
+    <img src="{{ url_for('static', filename=image) }}" alt="your photo">
+    {% for cell in cells %}
+      <div class="weed" style="top: {{ cell.top }}%; left: {{ cell.left }}%;
+                               width: {{ cell.width }}%; height: {{ cell.height }}%;">
+        <span>{{ cell.votes }}%</span>
+      </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

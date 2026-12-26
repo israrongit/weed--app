@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weed Detector: log in</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Weed Detector</h1>
+
+  {% if error %}
+    <p class="error">{{ error }}</p>
+  {% endif %}
+
+  {# Lesson 22: type="password" shows dots instead of the letters. POST, so the password
+     is not put in the address bar (and the browser history). #}
+  <form method="post">
+    <label>Password: <input type="password" name="password" autofocus></label>
+    <button type="submit">Log in</button>
+  </form>
+</body>
+</html>

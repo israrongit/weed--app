@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weed Detector: label squares</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    .note { color: #555; font-size: 0.9em; }
+
+    /* Lesson 37: the squares lie ON the photo. The box is "relative", so each square can be
+       placed "absolute" inside it, at a % of the photo's size (works at any screen size). */
+    .photo-box { position: relative; display: inline-block; }
+    .photo-box img { display: block; max-width: 100%; }
+    .square { position: absolute; box-sizing: border-box; cursor: pointer;
+              border: 1px solid rgba(255, 255, 0, 0.6); }          /* thin yellow = wheat */
+    .square input { opacity: 0; position: absolute; }              /* the tick box is hidden... */
+    .square:has(input:checked) {                                   /* ...but when ticked: red */
+      border: 3px solid red; background: rgba(255, 0, 0, 0.25); }
+  </style>
+</head>
+<body>
+  <h1>Label squares: {{ original_name }}</h1>
+  <p><a href="{{ url_for('history') }}">← My photos</a>
+     · <a href="{{ url_for('square_model') }}">Square model</a></p>
+
+  {% if message %}<p style="color:#0a6b0a; font-weight:bold">{{ message }}</p>{% endif %}
+
+  <p><b>Click every square that has a weed in it</b> (it turns red; click again to undo).
+    Every other square counts as wheat. Squares without a frame are bare soil and are skipped.
+    Then click <b>Save squares</b> at the bottom.</p>
+  <p class="note">
+    {% if n_saved_here %}Saved before: {{ n_saved_here }} squares, {{ n_weeds_here }} weed (shown in red).
+    {% else %}Not saved yet.{% endif %}
+  </p>
+
+  <form method="post" action="{{ url_for('save_squares') }}">
+    <input type="hidden" name="photo_name" value="{{ photo_name }}">
+    <div class="photo-box">
+      <img src="{{ url_for('static', filename=image) }}" alt="your photo">
+      {# A <label> around a tick box: clicking anywhere in the label ticks the box #}
+      {% for cell in cells %}
+        <label class="square" title="square {{ cell.number }}"
+               style="top: {{ cell.top }}%; left: {{ cell.left }}%;
+                      width: {{ cell.width }}%; height: {{ cell.height }}%;">
+          <input type="checkbox" name="weed_{{ cell.number }}" {% if cell.weed %}checked{% endif %}>
+        </label>
+      {% endfor %}
+    </div>
+    <p><button type="submit">Save squares</button></p>
+  </form>
+</body>
+</html>

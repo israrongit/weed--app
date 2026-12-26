@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weed Detector: my photos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    .note { color: #555; font-size: 0.9em; }
+    table { border-collapse: collapse; margin: 12px 0; }
+    td, th { border: 1px solid #ccc; padding: 4px 10px; text-align: left; vertical-align: middle; }
+    img { width: 120px; border: 1px solid #ccc; }   /* small preview */
+  </style>
+</head>
+<body>
+  <h1>My photos</h1>
+  <p><a href="{{ url_for('home') }}">← Back to upload</a>
+     · <a href="{{ url_for('square_model') }}">Square model (wheat)</a></p>
+
+  {% if error %}<p style="color:#b00020">{{ error }}</p>{% endif %}
+  {% if message %}<p style="color:#0a6b0a; font-weight:bold">{{ message }}</p>{% endif %}
+
+  {# Lesson 23: one row per upload, newest first. "rows" comes from history.csv. #}
+  {% if rows %}
+    <table>
+      <tr><th>Result</th><th>Uploaded</th><th>Your file name</th>
+          <th>Weeds</th><th>Crops</th><th>Unsure</th><th></th></tr>
+      {% for row in rows %}
+        <tr>
+          <td><img src="{{ url_for('static', filename=row.result_image) }}" alt="result"></td>
+          <td>{{ row.uploaded_at }}</td>
+          <td>{{ row.original_name }}</td>
+          <td>{{ row.weeds }}</td>
+          <td>{{ row.crops }}</td>
+          <td>{{ row.unsure }}</td>
+          {# url_for fills in the variable part of the address: /photo/<photo_name> #}
+          <td><a href="{{ url_for('open_photo', photo_name=row.photo_name) }}">Open</a>
+            · <a href="{{ url_for('label_squares', photo_name=row.photo_name) }}">Label squares</a>
+            · <a href="{{ url_for('wheat_weeds', photo_name=row.photo_name) }}">Wheat weeds</a>
+            {# Lesson 27: delete = a POST form, never a link. onsubmit runs a tiny bit of
+               JavaScript first: confirm() shows OK / Cancel, and Cancel stops the form. #}
+            <form method="post" action="{{ url_for('delete_photo') }}" style="display:inline"
+                  onsubmit="return confirm('Delete this photo and its result? Your saved labels stay.')">
+              <input type="hidden" name="photo_name" value="{{ row.photo_name }}">
+              <button type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+    <p class="note">Counts are from the moment of upload. "Open" checks the photo again with the
+      model in use now, and lets you correct and save labels for it.</p>
+  {% else %}
+    <p>No photos yet. Upload one first.</p>
+  {% endif %}
+</body>
+</html>

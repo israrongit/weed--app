@@ -1,0 +1,28 @@
+# Lesson 17: files git should NOT save. One pattern per line; a / at the end = a folder.
+
+# The virtual environment: big, and can be rebuilt with pip
+.venv/
+
+# Python and pytest leftovers, made automatically
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# The CWFID dataset: 87 MB, downloaded, and its licence doesn't allow sharing it again
+detector/data/cwfid/
+
+# Trained models: binary files you can rebuild (notebooks / Retrain button).
+# A new copy on every retrain would make the history grow fast.
+detector/models/
+
+# Uploaded photos and result.png: overwritten on every upload
+web/static/uploads/
+
+# Lesson 22: the password hash. Not the password itself, but still nobody else's business
+web/password_hash.txt
+
+# Lesson 28: backup zips (big, and they belong on a USB stick or cloud drive, not in git)
+backups/
+
+# Lesson 29: the app's diary. It changes all the time, and it's yours, not code
+logs/

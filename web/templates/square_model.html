@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weed Detector: square model</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    .note { color: #555; font-size: 0.9em; }
+    table { border-collapse: collapse; margin: 12px 0; }
+    td, th { border: 1px solid #ccc; padding: 4px 10px; text-align: left; }
+    .weak { background: #fff6c8; }      /* yellow: this photo's weeds are mostly missed */
+  </style>
+</head>
+<body>
+  <h1>Square model (wheat)</h1>
+  <p><a href="{{ url_for('history') }}">← My photos</a></p>
+
+  {% if error %}<p style="color:#b00020">{{ error }}</p>{% endif %}
+
+  {# Lesson 39: the result of Retrain squares. Weeds caught + false alarms first:
+     with rare weeds, accuracy alone is misleading (lesson 38). #}
+  {% if report %}
+    <h2>Fair test: each photo checked by a model that never saw it</h2>
+    <table>
+      <tr><th></th><th>Weeds caught</th><th>False alarms</th><th>Accuracy</th></tr>
+      {% for name, result in [("New model", report.new), ("Always say wheat", report.baseline)] %}
+        <tr><td>{{ name }}</td>
+            <td>{{ result.weeds_caught }} / {{ result.weeds }}</td>
+            <td>{{ result.false_alarms }} / {{ result.wheat }}</td>
+            <td>{{ (100 * result.accuracy) | round | int }}%</td></tr>
+      {% endfor %}
+    </table>
+    <p style="color:#0a6b0a; font-weight:bold">Saved the model, trained on all {{ report.squares }}
+      squares from {{ report.photos }} photos.</p>
+  {% endif %}
+
+  <h2>Squares per photo</h2>
+  {% if rows %}
+    <table>
+      <tr><th>Photo</th><th>Squares</th><th>Weed squares</th>
+          {% if report %}<th>Weeds caught</th><th>False alarms</th>{% endif %}</tr>
+      {% for row in rows %}
+        <tr {% if row.result and row.result.weeds_caught * 2 <= row.result.weeds %}class="weak"{% endif %}>
+          <td>{{ row.name }}</td>
+          <td>{{ row.squares }}</td>
+          <td>{{ row.weeds }}</td>
+          {% if report %}
+            <td>{{ row.result.weeds_caught }} / {{ row.result.weeds }}</td>
+            <td>{{ row.result.false_alarms }} / {{ row.result.wheat }}</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </table>
+    {% if report %}
+      <p class="note">Yellow = half or more of this photo's weeds were missed. Check its squares:
+        are all weeds marked? Is it a kind of weed no other photo has?</p>
+    {% endif %}
+  {% else %}
+    <p>No squares saved yet. Use <b>Label squares</b> on My photos.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('retrain_squares') }}">
+    <button type="submit">Retrain squares</button>
+    <span class="note">Takes a few seconds. Needs squares on at least 2 photos.
+      {% if model_exists %}A square model is already saved; this replaces it.{% endif %}</span>
+  </form>
+</body>
+</html>

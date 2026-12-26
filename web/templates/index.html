@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weed Detector</title>
+  <style>
+    /* A little styling so the page is readable. Not important for the lesson. */
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    .error { color: #b00020; }
+    .message { color: #0a6b0a; font-weight: bold; }
+    .note { color: #555; font-size: 0.9em; }
+    img { max-width: 100%; border: 1px solid #ccc; }
+    table { border-collapse: collapse; margin: 12px 0; }
+    td, th { border: 1px solid #ccc; padding: 4px 10px; text-align: left; }
+    tr.unsure { background: #fff6cc; }      /* yellow row = the model was unsure */
+  </style>
+</head>
+<body>
+  <h1>Weed Detector</h1>
+
+  {# Lesson 22: log out = forget the "logged in" cookie. POST, because it changes something. #}
+  <form method="post" action="{{ url_for('logout') }}" style="position:absolute; top:16px; right:16px">
+    <button type="submit">Log out</button>
+  </form>
+
+  <!-- The upload form. method="post" = send data to the server.
+       enctype="multipart/form-data" is required for sending files. -->
+  <form method="post" enctype="multipart/form-data">
+    {# Lesson 35: "multiple" lets you choose several photos at once (Ctrl + click, or Shift + click). #}
+    <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" multiple>
+    <button type="submit">Find weeds</button>
+  </form>
+
+  <p class="note">
+    The model is trained on <b>your own labels</b> (lesson 12): still only a few photos, so it misses
+    many weeds. Correct its answers and save them, then retrain it to make it better.
+    You have saved <b>{{ n_saved }}</b> labelled plants of your own so far.
+  </p>
+
+  <!-- Lesson 13: retrain the model on all saved labels, without leaving the app. -->
+  <form method="post" action="{{ url_for('retrain') }}">
+    <button type="submit">Retrain model on my {{ n_saved }} labels</button>
+    <span class="note">Takes a few seconds. The new model is used right away.</span>
+  </form>
+
+  {# Lesson 16: a plain link = a GET request to the /labels route. #}
+  <p><a href="{{ url_for('labels') }}">Check my labels per photo</a>
+     · <a href="{{ url_for('history') }}">My photos</a></p>   {# lesson 23 #}
+
+  {# Lesson 14: every retrained model is kept as a version. "versions" and "active_version"
+     come from the context processor in app.py, so they are on every page. #}
+  {% if versions %}
+    <details>
+      <summary>Model versions ({{ versions|length }}), now using
+        {% if active_version %}version {{ active_version }}{% else %}the model from before versions existed{% endif %}</summary>
+      <p class="note">Scores are checked on photos each version did not learn from (lesson 10).
+        A version is only useful if it beats the baseline.</p>
+      <table>
+        <tr><th>Version</th><th>Trained</th><th>Labels (photos)</th>
+            <th>Weeds caught</th><th>Crops OK</th><th>Accuracy</th><th>Baseline</th><th></th></tr>
+        {% for v in versions|reverse %}   {# newest first #}
+          <tr class="{{ '' if v.beats_baseline else 'unsure' }}">
+            <td>v{{ v.version }}</td>
+            <td>{{ v.trained_at }}</td>
+            <td>{{ v.plants }} ({{ v.photos }})</td>
+            <td>{{ v.weeds_caught }} / {{ v.weeds }}</td>
+            <td>{{ v.crops_ok }} / {{ v.crops }}</td>
+            <td>{{ (v.accuracy|float * 100)|round|int }}%</td>
+            <td>{{ (v.baseline_accuracy|float * 100)|round|int }}%</td>
+            <td>
+              {% if v.version|int == active_version %}
+                <b>in use</b>
+              {% else %}
+                <form method="post" action="{{ url_for('use_version') }}" style="margin:0">
+                  <input type="hidden" name="version" value="{{ v.version }}">
+                  <button type="submit">Use</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+      <p class="note">Yellow rows did not beat the baseline.</p>
+    </details>
+  {% endif %}
+
+  {# This is a Jinja comment. The curly-brace parts below are Jinja:
+     Flask fills them in before sending the page to the browser. #}
+  {% if error %}
+    <p class="error">{{ error }}</p>
+  {% endif %}
+
+  {% if message %}
+    <p class="message">{{ message }}</p>
+  {% endif %}
+
+  {% if retrain_lines %}
+    <ul>
+      {% for line in retrain_lines %}
+        <li>{{ line }}</li>
+      {% endfor %}
+    </ul>
+    <p class="note">
+      The new model should beat the baseline. If it doesn't yet, label more photos, especially photos with weeds.
+    </p>
+  {% endif %}
+
+  {# Lesson 16: your labels per photo. #}
+  {% if photo_rows %}
+    <h2>My labels per photo</h2>
+    {% for hint in hints %}
+      <p class="error">{{ hint }}</p>
+    {% endfor %}
+    <table>
+      <tr><th>Photo</th><th>Crops</th><th>Weeds</th><th>Model right when this photo was held out</th><th></th></tr>
+      {% for row in photo_rows %}
+        {# yellow = the model got half or fewer of this photo's plants right #}
+        <tr class="{{ 'unsure' if row.right is not none and row.right * 2 <= row.plants else '' }}">
+          <td>{{ row.photo }}</td>
+          <td>{{ row.crops }}</td>
+          <td>{{ row.weeds }}</td>
+          <td>{% if row.right is none %}needs 2+ photos with both labels
+              {% else %}{{ row.right }} / {{ row.plants }} ({{ (row.right / row.plants * 100)|round|int }}%){% endif %}</td>
+          <td>
+            {# Lesson 31: remove this photo's labels. POST + "are you sure?", like Delete (lesson 27). #}
+            <form method="post" action="{{ url_for('remove_labels') }}" style="margin:0"
+                  onsubmit="return confirm('Remove all {{ row.plants }} labels of this photo? A copy of the labels file is saved first.')">
+              <input type="hidden" name="key" value="{{ row.key }}">
+              <button type="submit">Remove labels</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+    <p class="note">
+      "Held out" = for each photo, a model learns from all your OTHER photos, then labels this one,
+      like a new photo it has never seen. Yellow rows: half or fewer right.
+    </p>
+  {% endif %}
+
+  {% if result_image %}
+    <h2>Result: {{ n_weeds }} weeds, {{ n_crops }} crops, {{ n_unsure }} unsure</h2>
+    <p>
+      <b style="color:#0a0">Green</b> = crop, <b style="color:#d00">red</b> = weed.
+      <b style="color:#b90">Yellow</b> = unsure: fewer than {{ sure_percent }}% of the model's votes agree,
+      so please check these plants yourself.
+      The label on each box shows the plant's number, the model's answer and its confidence, e.g. "#3 weed 97%".
+    </p>
+    {# Lesson 25: id = a name JavaScript uses to find this picture. The crosshair cursor hints "click me". #}
+    <img id="result-picture" src="{{ url_for('static', filename=result_image) }}?v={{ version }}"
+         alt="Photo with boxes" style="cursor: crosshair">
+
+    <!-- Lesson 11: the correction table. It is a second form that sends to the /save route. -->
+    <h2>Correct the model</h2>
+    <p>
+      Each row is one numbered box in the picture. The model's answer is already selected.
+      Change the wrong ones, then click <b>Save my labels</b>.
+      <b>Quicker</b> (lesson 25): click a box in the picture to flip crop ↔ weed, or start with
+      "All crop" / "All weed" and fix the few that differ.
+    </p>
+    {# type="button": these buttons only run JavaScript, they don't send the form. #}
+    <p>
+      <button type="button" data-all="crop">All crop</button>
+      <button type="button" data-all="weed">All weed</button>
+      <span id="label-status" class="note"></span>
+    </p>
+    <form method="post" action="{{ url_for('save') }}">
+      {# Hidden inputs: not shown on the page, but sent along with the form. #}
+      <input type="hidden" name="photo_name" value="{{ photo_name }}">
+      <table>
+        <tr><th>Plant</th><th>Model said</th><th>Your answer</th></tr>
+        {% for row in table %}
+          {# data-... attributes: extra information for JavaScript, invisible on the page #}
+          <tr class="{{ '' if row.sure else 'unsure' }}" data-number="{{ row.number }}" data-box="{{ row.box }}">
+            <td>#{{ row.number }}</td>
+            <td>{{ row.label }}{{ '' if row.sure else '?' }} {{ row.percent }}%</td>
+            <td>
+              <input type="hidden" name="model_{{ row.number }}" value="{{ row.label }}">
+              {# Radio buttons with the same name: only one of them can be chosen. #}
+              {# row.chosen = your saved answer, or the model's answer if you haven't saved yet #}
+              <label><input type="radio" name="label_{{ row.number }}" value="crop"
+                            {% if row.chosen == 'crop' %}checked{% endif %}> crop</label>
+              <label><input type="radio" name="label_{{ row.number }}" value="weed"
+                            {% if row.chosen == 'weed' %}checked{% endif %}> weed</label>
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+      <button type="submit">Save my labels</button>
+    </form>
+
+    {# Lesson 25: load the JavaScript file from web/static/ #}
+    <script src="{{ url_for('static', filename='labelling.js') }}"></script>
+  {% endif %}
+</body>
+</html>
